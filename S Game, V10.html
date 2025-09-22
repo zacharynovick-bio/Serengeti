@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Serengeti Ecosystem Game (Group Dynamics)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kumbh+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Kumbh Sans', sans-serif;
+            background-color: #f0f2f5;
+        }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            padding: 1rem;
+            background-color: #a3b18a;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .season-lane {
+            background-color: #dad7cd;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            min-height: 250px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: background-color 0.5s ease;
+        }
+        .season-lane.active {
+            background-color: #c1d1a7;
+            border: 2px solid #3a5a40;
+        }
+        .animal-group {
+            font-size: 1.2rem;
+            margin: 0.25rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.5rem;
+            background-color: rgba(255,255,255,0.5);
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .btn {
+            transition: all 0.3s ease;
+        }
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        .btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .data-table th, .data-table td {
+            padding: 0.5rem;
+            text-align: center;
+            border: 1px solid #a3b18a;
+            font-size: 0.8rem;
+        }
+        #round-log-container {
+            background-color: #ffffff;
+            border: 2px solid #3a5a40;
+            color: #344e41;
+            height: 220px;
+            overflow-y: auto;
+        }
+        #round-log li {
+            padding: 0.25rem 0.5rem;
+            border-bottom: 1px solid #e5e5e5;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="w-full max-w-7xl mx-auto">
+        <h1 class="text-4xl font-bold text-center text-gray-800 mb-2">Serengeti Ecosystem</h1>
+        <p class="text-center text-gray-600 mb-6">A Simulation Game with Group Dynamics</p>
+
+        <!-- Main Game Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Left Panel: Populations & Controls -->
+            <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-lg flex flex-col">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4">Game Status</h2>
+                <div class="space-y-3 flex-grow">
+                    <p class="text-lg font-semibold">Current Season: <span id="current-season" class="font-bold text-green-700">1</span> / 4</p>
+                    
+                    <!-- Population Trackers -->
+                    <div id="population-trackers" class="space-y-2">
+                        <div>
+                            <h3 class="text-xl font-semibold mb-1">🐃 Wildebeest</h3>
+                            <div class="text-sm space-y-1 pl-4">
+                                <p>Herds: <span id="w-herd" class="font-bold"></span></p>
+                                <p>Small Groups: <span id="w-group" class="font-bold"></span></p>
+                                <p>Individuals: <span id="w-ind" class="font-bold"></span></p>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-1">🦁 Lions</h3>
+                            <div class="text-sm space-y-1 pl-4">
+                                <p>Prides: <span id="l-pride" class="font-bold"></span></p>
+                                <p>Small Groups: <span id="l-group" class="font-bold"></span></p>
+                                <p>Individuals: <span id="l-ind" class="font-bold"></span></p>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-semibold mb-1">🐺 Hyenas</h3>
+                            <div class="text-sm space-y-1 pl-4">
+                                <p>Clans: <span id="h-clan" class="font-bold"></span></p>
+                                <p>Small Groups: <span id="h-group" class="font-bold"></span></p>
+                                <p>Individuals: <span id="h-ind" class="font-bold"></span></p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <h3 class="text-lg font-bold mb-2">Season Events Log</h3>
+                        <div id="round-log-container" class="p-2 rounded-lg">
+                            <ul id="round-log"></ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <button id="next-season-btn" class="w-full btn bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700">Advance to Next Season</button>
+                    <button id="restart-btn" class="w-full btn bg-gray-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-gray-600 hidden mt-2">Restart Game</button>
+                </div>
+            </div>
+
+            <!-- Center Panel: Game Board -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4">The Serengeti</h2>
+                <div class="game-board">
+                    <!-- Season Lanes -->
+                    <div id="season-1" class="season-lane"><h3 class="font-bold text-lg">Season 1</h3><div class="content"></div></div>
+                    <div id="season-2" class="season-lane"><h3 class="font-bold text-lg">Season 2</h3><div class="content"></div></div>
+                    <div id="season-3" class="season-lane"><h3 class="font-bold text-lg">Season 3</h3><div class="content"></div></div>
+                    <div id="season-4" class="season-lane"><h3 class="font-bold text-lg">Season 4</h3><div class="content"></div></div>
+                </div>
+                 <div class="mt-4 flex justify-around p-4 bg-gray-200 rounded-lg">
+                    <div>
+                        <h3 class="font-bold text-lg text-center">Lion Population</h3>
+                        <div id="lion-display" class="flex flex-wrap justify-center items-center"></div>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg text-center">Hyena Population</h3>
+                        <div id="hyena-display" class="flex flex-wrap justify-center items-center"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Panel: Data Collection -->
+        <div class="mt-6 bg-white p-6 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Population Data</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full data-table">
+                    <thead class="bg-gray-200">
+                        <tr>
+                            <th rowspan="2">Season</th>
+                            <th colspan="3">Wildebeest</th>
+                            <th colspan="3">Lions</th>
+                            <th colspan="3">Hyenas</th>
+                            <th rowspan="2">Events</th>
+                        </tr>
+                        <tr>
+                            <th>Herds</th><th>Groups</th><th>Ind.</th>
+                            <th>Prides</th><th>Groups</th><th>Ind.</th>
+                            <th>Clans</th><th>Groups</th><th>Ind.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-log"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State ---
+        let currentSeason = 1;
+        let populations = {};
+        let lionLossSeason = 0;
+        let hyenaLossSeason = 0;
+        const initialPopulations = {
+            wildebeest: { herd: 4, group: 6, individual: 11 },
+            lions: { pride: 14, group: 7, individual: 7 },
+            hyenas: { clan: 9, group: 5, individual: 8 }
+        };
+
+        // --- DOM Elements ---
+        const ui = {
+            currentSeason: document.getElementById('current-season'),
+            wildebeest: { herd: document.getElementById('w-herd'), group: document.getElementById('w-group'), individual: document.getElementById('w-ind') },
+            lions: { pride: document.getElementById('l-pride'), group: document.getElementById('l-group'), individual: document.getElementById('l-ind') },
+            hyenas: { clan: document.getElementById('h-clan'), group: document.getElementById('h-group'), individual: document.getElementById('h-ind') },
+            nextBtn: document.getElementById('next-season-btn'),
+            restartBtn: document.getElementById('restart-btn'),
+            dataLog: document.getElementById('data-log'),
+            roundLog: document.getElementById('round-log'),
+            seasonLanes: document.querySelectorAll('.season-lane'),
+            lionDisplay: document.getElementById('lion-display'),
+            hyenaDisplay: document.getElementById('hyena-display')
+        };
+        
+        // --- Game Logic ---
+        const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+        function addLogMessage(message, type = 'info') {
+            const li = document.createElement('li');
+            li.textContent = message;
+            const typeClasses = {
+                'info': 'text-gray-700',
+                'event': 'font-bold text-blue-800',
+                'hunt': 'italic text-red-800',
+                'success': 'text-green-800',
+                'fail': 'text-yellow-800'
+            }
+            li.className = typeClasses[type] || 'text-gray-700';
+            ui.roundLog.appendChild(li);
+            ui.roundLog.parentElement.scrollTop = ui.roundLog.parentElement.scrollHeight;
+        }
+
+        function updateDisplays() {
+            ui.currentSeason.textContent = currentSeason > 4 ? 'Game Over' : currentSeason;
+            for (const animal in populations) {
+                for (const group in populations[animal]) {
+                    if(ui[animal] && ui[animal][group]) {
+                       ui[animal][group].textContent = populations[animal][group];
+                    }
+                }
+            }
+            
+            ui.seasonLanes.forEach(lane => lane.querySelector('.content').innerHTML = '');
+            if (currentSeason <= 4) {
+                const currentLane = document.querySelector(`#season-${currentSeason} .content`);
+                let content = '';
+                content += '<div class="animal-group">🐃 Herd</div>'.repeat(populations.wildebeest.herd);
+                content += '<div class="animal-group">🐃 Group</div>'.repeat(populations.wildebeest.group);
+                content += '<div class="animal-group">🐃 Ind.</div>'.repeat(populations.wildebeest.individual);
+                currentLane.innerHTML = content;
+            }
+
+            ui.lionDisplay.innerHTML = '<div class="animal-group">🦁 Pride</div>'.repeat(populations.lions.pride) + '<div class="animal-group">🦁 Group</div>'.repeat(populations.lions.group) + '<div class="animal-group">🦁 Ind.</div>'.repeat(populations.lions.individual);
+            ui.hyenaDisplay.innerHTML = '<div class="animal-group">🐺 Clan</div>'.repeat(populations.hyenas.clan) + '<div class="animal-group">🐺 Group</div>'.repeat(populations.hyenas.group) + '<div class="animal-group">🐺 Ind.</div>'.repeat(populations.hyenas.individual);
+        }
+
+        function logData(eventNames) {
+            const p = populations;
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="font-bold">${currentSeason}</td>
+                <td>${p.wildebeest.herd}</td><td>${p.wildebeest.group}</td><td>${p.wildebeest.individual}</td>
+                <td>${p.lions.pride}</td><td>${p.lions.group}</td><td>${p.lions.individual}</td>
+                <td>${p.hyenas.clan}</td><td>${p.hyenas.group}</td><td>${p.hyenas.individual}</td>
+                <td>${eventNames.join(', ')}</td>
+            `;
+            ui.dataLog.appendChild(row);
+        }
+
+        async function lionHuntPhase(lossCaps) {
+            addLogMessage("Lion Hunting Phase begins.", "hunt");
+            await sleep(800);
+
+            // Prides hunt
+            for (let i = 0; i < populations.lions.pride; i++) {
+                if (populations.wildebeest.herd > 0 && Math.random() < 0.4) { // 40% chance vs herd
+                    populations.wildebeest.herd--;
+                    addLogMessage("A lion pride brought down a wildebeest herd.", "success");
+                } else if (populations.wildebeest.group > 0 && lossCaps.groupsLost < lossCaps.maxGroupLoss && Math.random() < 0.7) { // 70% vs group
+                    populations.wildebeest.group--;
+                    lossCaps.groupsLost++;
+                    addLogMessage("A lion pride hunted a small wildebeest group.", "success");
+                } else if (populations.wildebeest.individual > 0 && lossCaps.individualsLost < lossCaps.maxIndividualLoss) {
+                    populations.wildebeest.individual--;
+                    lossCaps.individualsLost++;
+                    addLogMessage("A lion pride hunted an individual.", "success");
+                }
+                updateDisplays(); await sleep(500);
+            }
+
+            // Groups hunt
+            for (let i = 0; i < populations.lions.group; i++) {
+                 if (populations.wildebeest.group > 0 && lossCaps.groupsLost < lossCaps.maxGroupLoss && Math.random() < 0.5) { // 50% vs group
+                    populations.wildebeest.group--;
+                    lossCaps.groupsLost++;
+                    addLogMessage("A lion group hunted a small wildebeest group.", "success");
+                } else if (populations.wildebeest.individual > 0 && lossCaps.individualsLost < lossCaps.maxIndividualLoss) {
+                    populations.wildebeest.individual--;
+                    lossCaps.individualsLost++;
+                    addLogMessage("A lion group hunted an individual.", "success");
+                }
+                updateDisplays(); await sleep(500);
+            }
+
+            // Individuals hunt
+            for (let i = 0; i < populations.lions.individual; i++) {
+                if (populations.wildebeest.group > 0 || populations.wildebeest.herd > 0) {
+                     addLogMessage("A lone lion fails to hunt a wildebeest group.", "fail");
+                } else if (populations.wildebeest.individual > 0 && lossCaps.individualsLost < lossCaps.maxIndividualLoss) {
+                    populations.wildebeest.individual--;
+                    lossCaps.individualsLost++;
+                    addLogMessage("A lone lion hunted an individual.", "success");
+                }
+                updateDisplays(); await sleep(500);
+            }
+        }
+
+        async function hyenaHuntPhase(lossCaps) {
+            addLogMessage("Hyena Hunting Phase begins.", "hunt");
+            await sleep(800);
+
+            const allHyenaGroups = populations.hyenas.clan + populations.hyenas.group;
+             for (let i = 0; i < allHyenaGroups; i++) {
+                if (populations.wildebeest.group > 0 && lossCaps.groupsLost < lossCaps.maxGroupLoss && Math.random() < 0.6) { // 60% vs group
+                    populations.wildebeest.group--;
+                    lossCaps.groupsLost++;
+                    addLogMessage("A hyena pack hunted a small wildebeest group.", "success");
+                } else if (populations.wildebeest.individual > 0 && lossCaps.individualsLost < lossCaps.maxIndividualLoss) {
+                    populations.wildebeest.individual--;
+                    lossCaps.individualsLost++;
+                    addLogMessage("A hyena pack hunted an individual.", "success");
+                }
+                updateDisplays(); await sleep(500);
+            }
+
+            for (let i = 0; i < populations.hyenas.individual; i++) {
+                if (populations.wildebeest.group > 0 || populations.wildebeest.herd > 0) {
+                     addLogMessage("A lone hyena fails to hunt a wildebeest group.", "fail");
+                } else if (populations.wildebeest.individual > 0 && lossCaps.individualsLost < lossCaps.maxIndividualLoss) {
+                    populations.wildebeest.individual--;
+                    lossCaps.individualsLost++;
+                    addLogMessage("A lone hyena hunted an individual.", "success");
+                }
+                updateDisplays(); await sleep(500);
+            }
+        }
+
+
+        async function runSeason() {
+            if (currentSeason > 4) return;
+            
+            ui.nextBtn.disabled = true;
+            ui.roundLog.innerHTML = '';
+            let seasonEventNames = [];
+            
+            ui.seasonLanes.forEach(lane => lane.classList.remove('active'));
+            document.getElementById(`season-${currentSeason}`).classList.add('active');
+            
+            // --- Season Actions (at least 6) ---
+
+            // Action 1: Migration
+            addLogMessage(`Action 1: Migration for Season ${currentSeason} begins...`, "event");
+            await sleep(800);
+            if (populations.wildebeest.individual > 0) {
+                populations.wildebeest.individual--;
+                addLogMessage("An individual wildebeest was lost during migration.", "info");
+                updateDisplays();
+                await sleep(800);
+            }
+
+            // Action 2: Major Environmental Event
+            const majorEvent = majorEventCards[Math.floor(Math.random() * majorEventCards.length)];
+            seasonEventNames.push(majorEvent.name);
+            addLogMessage(`Action 2: ${majorEvent.description}`, "event");
+            majorEvent.effect();
+            updateDisplays();
+            await sleep(1000);
+
+            // Action 3: Minor Narrative Event 1
+            const minorEvent1 = minorEventCards[Math.floor(Math.random() * minorEventCards.length)];
+            seasonEventNames.push(minorEvent1.name);
+            addLogMessage(`Action 3: ${minorEvent1.description}`, "event");
+            minorEvent1.effect();
+            updateDisplays();
+            await sleep(1000);
+
+            // Setup for Hunting
+            const individualLossRate = Math.random() * (0.33 - 0.10) + 0.10;
+            const groupLossRate = Math.random() * (0.33 - 0.10) + 0.10;
+            const lossCaps = {
+                maxIndividualLoss: Math.floor(populations.wildebeest.individual * individualLossRate),
+                maxGroupLoss: Math.floor(populations.wildebeest.group * groupLossRate),
+                individualsLost: 0,
+                groupsLost: 0
+            };
+            addLogMessage(`Wildebeest vulnerability this season: ${Math.round(individualLossRate*100)}% individuals, ${Math.round(groupLossRate*100)}% groups.`, 'info');
+            await sleep(800);
+            
+            // Action 4: Lion Hunting Phase
+            await lionHuntPhase(lossCaps);
+            
+            // Action 5: Hyena Hunting Phase
+            await hyenaHuntPhase(lossCaps);
+
+            // Action 6: Minor Narrative Event 2
+            const minorEvent2 = minorEventCards[Math.floor(Math.random() * minorEventCards.length)];
+             if (minorEvent1.name !== minorEvent2.name) { // Avoid duplicate minor events
+                seasonEventNames.push(minorEvent2.name);
+                addLogMessage(`Action 6: ${minorEvent2.description}`, "event");
+                minorEvent2.effect();
+                updateDisplays();
+                await sleep(1000);
+            }
+
+            // Bonus Actions: One-time predator loss events
+            if (currentSeason === lionLossSeason) {
+                seasonEventNames.push("Lion Sickness");
+                addLogMessage("Bonus Event: A mysterious illness affects the lions.", "event");
+                if (populations.lions.individual > 0) populations.lions.individual--;
+                else if (populations.lions.group > 0) populations.lions.group--;
+                else if (populations.lions.pride > 0) populations.lions.pride--;
+                updateDisplays(); await sleep(800);
+            }
+            if (currentSeason === hyenaLossSeason) {
+                seasonEventNames.push("Hyena Dispute");
+                addLogMessage("Bonus Event: A territorial dispute weakens the hyenas.", "event");
+                if (populations.hyenas.individual > 0) populations.hyenas.individual--;
+                else if (populations.hyenas.group > 0) populations.hyenas.group--;
+                else if (populations.hyenas.clan > 0) populations.hyenas.clan--;
+                updateDisplays(); await sleep(800);
+            }
+            
+            // --- End of Season ---
+            addLogMessage(`Season ${currentSeason} has ended.`);
+            logData(seasonEventNames);
+            currentSeason++;
+
+            if (currentSeason > 4) {
+                endGame();
+            } else {
+                ui.nextBtn.disabled = false;
+                ui.currentSeason.textContent = currentSeason;
+            }
+        }
+        
+        const majorEventCards = [
+            { name: "Abundant Rains", description: "Good grazing strengthens the wildebeest.", effect: () => {} },
+            { name: "Drought", description: "A wildebeest herd is lost to the harsh drought.", effect: () => {
+                if (populations.wildebeest.herd > 0) populations.wildebeest.herd--;
+            }},
+            { name: "No Major Event", description: "The season's weather is calm and uneventful.", effect: () => {} },
+        ];
+        
+        const minorEventCards = [
+             { name: "Lion Pride Stability", description: "The lion prides enforce their territory.", effect: () => {} },
+            { name: "Hyena Clan Conflict", description: "A hyena clan is scattered and lost.", effect: () => {
+                if (populations.hyenas.clan > 0) populations.hyenas.clan--;
+            }},
+            { name: "Wildebeest Stamina", description: "The wildebeest herds seem particularly strong and fast.", effect: () => {} },
+            { name: "Predator Distraction", description: "Predators are distracted by an alternative food source.", effect: () => {} },
+            { name: "Calf Season", description: "Wildebeest calves are born, but are very vulnerable.", effect: () => {} }
+        ];
+
+        function endGame() {
+            ui.nextBtn.classList.add('hidden');
+            ui.restartBtn.classList.remove('hidden');
+            addLogMessage("The migration cycle has ended. Analyze the data!", "event");
+            ui.seasonLanes.forEach(lane => lane.classList.remove('active'));
+        }
+
+        function initGame() {
+            currentSeason = 1;
+            populations = JSON.parse(JSON.stringify(initialPopulations));
+            lionLossSeason = Math.floor(Math.random() * 4) + 1;
+            hyenaLossSeason = Math.floor(Math.random() * 4) + 1;
+            ui.dataLog.innerHTML = '';
+            ui.roundLog.innerHTML = '';
+            ui.nextBtn.classList.remove('hidden');
+            ui.restartBtn.classList.add('hidden');
+            ui.nextBtn.disabled = false;
+            logData(["Initial State"]);
+            updateDisplays();
+            ui.seasonLanes.forEach(lane => lane.classList.remove('active'));
+            document.getElementById('season-1').classList.add('active');
+        }
+
+        ui.nextBtn.addEventListener('click', runSeason);
+        ui.restartBtn.addEventListener('click', initGame);
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
+
